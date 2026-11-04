@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ちいかわ性格診断（全30問・1〜3位発表版）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Zen Maru Gothic', sans-serif;
+      background-color: #fff9f0;
+      color: #4a3b32;
+    }
+    .custom-card {
+      background: rgba(255, 255, 255, 0.98);
+      border: 3px solid #ebd9c8;
+      box-shadow: 0 10px 25px -5px rgba(220, 180, 150, 0.25);
+    }
+    .option-btn {
+      transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .option-btn:hover {
+      transform: translateY(-2px);
+    }
+  </style>
+</head>
+<body class="min-h-screen py-8 px-4 flex flex-col items-center justify-center">
+
+  <div class="w-full max-w-2xl mx-auto">
+    <!-- ヘッダー -->
+    <header class="text-center mb-6">
+      <div class="inline-block bg-pink-100 text-pink-600 font-black px-4 py-1 rounded-full text-sm mb-2 border border-pink-200 shadow-sm">
+        🌸 あなたはちいかわの世界なら誰タイプ？ 🌸
+      </div>
+      <h1 class="text-3xl sm:text-4xl font-black text-amber-900 tracking-wide drop-shadow-sm">
+        ちいかわ行動性格診断（全30問）
+      </h1>
+    </header>
+
+    <!-- 固定プログレス＆ステータスバー -->
+    <div class="sticky top-2 z-50 mb-6 bg-white/95 backdrop-blur border-2 border-amber-200 rounded-2xl p-4 shadow-lg">
+      <div class="flex justify-between items-center font-bold text-sm text-amber-900 mb-1">
+        <span>回答状況</span>
+        <span id="counter-text" class="text-amber-600 font-black text-base">0 / 30</span>
+      </div>
+      <div class="w-full bg-amber-100 rounded-full h-3 border border-amber-200 overflow-hidden mb-2">
+        <div id="progress-bar" class="bg-gradient-to-r from-pink-400 to-amber-400 h-full rounded-full transition-all duration-300 w-0"></div>
+      </div>
+      <p id="counter-hint" class="text-xs text-stone-500 text-center">
+        あなたのとる行動を選ぶと進捗が更新されるよ。全部答えたら診断できる！
+      </p>
+    </div>
+
+    <!-- 診断フォーム -->
+    <form id="quiz-form" onsubmit="event.preventDefault(); calculateResult();">
+      <div id="questions-container" class="space-y-6">
+        <!-- JSで全30問を動的生成 -->
+      </div>
+
+      <!-- 送信・リセットボタンエリア -->
+      <div class="mt-8 space-y-3 pb-12">
+        <button type="button" id="submit-btn" onclick="calculateResult()" disabled class="w-full py-4 bg-amber-200 text-stone-400 font-black text-xl rounded-2xl shadow transition border-b-4 border-amber-300 cursor-not-allowed">
+          途中の回答を送る（全30問回答で診断可能）
+        </button>
+        <button type="button" onclick="resetForm()" class="w-full py-2.5 bg-stone-100 hover:bg-stone-200 text-stone-600 font-bold rounded-2xl transition border border-stone-300 text-sm">
+          回答をリセット
+        </button>
+      </div>
+    </form>
+
+    <!-- 診断結果表示エリア（初期非表示） -->
+    <div id="result-screen" class="hidden custom-card rounded-3xl p-6 sm:p-8 text-center space-y-8 my-8">
+      <div class="text-xs font-bold text-amber-600 tracking-widest uppercase">
+        ―― 診断結果（1位〜3位） ――
+      </div>
+
+      <!-- 1位〜3位の動的表示コンテナ -->
+      <div id="ranking-container" class="space-y-8"></div>
+
+      <div class="pt-2 space-y-2">
+        <button onclick="shareResult()" class="w-full py-3.5 bg-sky-400 hover:bg-sky-500 text-white font-bold rounded-2xl shadow-md transition flex items-center justify-center space-x-2 border-b-4 border-sky-600">
+          <span>📋 結果をクリップボードにコピー</span>
+        </button>
+        <button onclick="resetForm()" class="w-full py-2.5 bg-stone-100 hover:bg-stone-200 text-stone-600 font-bold rounded-2xl transition border border-stone-300 text-sm">
+          もう一度診断する 🔄
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // 画像に記載された8キャラクターの定義
+    const characters = {
+      chiikawa: {
+        name: "ちいかわ",
+        badge: "泣き虫だけど勇敢！健気な努力家",
+        icon: "🥺",
+        desc: "慎重で心配性。ピンチには怯えるが、友達のためなら恐怖を乗り越えて行動できる努力家。",
+        stats: [95, 40, 30, 65]
+      },
+      hachiware: {
+        name: "ハチワレ",
+        badge: "前向きで社交的なムードメーカー",
+        icon: "🐱",
+        desc: "ポジティブで社交的。トラブルが起きても前向きに立ち向かい、周りを元気づける太陽のような存在。",
+        stats: [90, 95, 50, 75]
+      },
+      usagi: {
+        name: "うさぎ",
+        badge: "予測不能の圧倒的天才マイペース",
+        icon: "🐰",
+        desc: "周囲の目に捉われない自由人。恐れを知らず、直感と圧倒的な身体能力で一発逆転する天才肌。",
+        stats: [30, 75, 100, 95]
+      },
+      momonga: {
+        name: "モモンガ",
+        badge: "私をあまやかせ！あざと可愛い自己アピール上手",
+        icon: "🐿️",
+        desc: "承認欲求と自分の望みに素直。ちゃっかり者で周囲を巻き込みつつも愛嬌で得をするタイプ。",
+        stats: [20, 85, 90, 40]
+      },
+      kurimanju: {
+        name: "くりまんじゅう",
+        badge: "グルメを愛するクールな頼れる兄貴",
+        icon: "🌰",
+        desc: "落ち着きがあり、自分の「好き（グルメ・趣味）」を熟知するこだわり派。無口だが後輩思い。",
+        stats: [65, 45, 85, 80]
+      },
+      shisa: {
+        name: "シーサー",
+        badge: "超真面目で頑張り屋！現場を盛り上げる努力家",
+        icon: "🌺",
+        desc: "礼儀正しく勤勉。みんなの笑顔とおもてなしのために全力で前向きな努力を続ける健気な存在。",
+        stats: [85, 90, 35, 75]
+      },
+      rakko: {
+        name: "ラッコ",
+        badge: "絶対的エース！ストイックで頼れる尊敬の師匠",
+        icon: "🦦",
+        desc: "高い実力と責任感を兼ね備えたリーダー。頼もしいが愛らしくて乙女な一面も。",
+        stats: [80, 60, 40, 100]
+      },
+      fuhonya: {
+        name: "古本屋",
+        badge: "お人好しな性格。大切な人に寄り添う健気なサポーター",
+        icon: "🦀",
+        desc: "控えめで非常に優しい性格。自分の主張よりも相手の気持ちや幸福を第一に考え、陰で支える。",
+        stats: [95, 35, 45, 50]
+      }
+    };
+
+    // 対象8キャラに限定した全30問
+    const chaptersData = [
+      {
+        title: "第1章：強敵・危険な状況",
+        subtitle: "勇気、慎重さ、判断力、仲間を守る行動を測る5問",
+        questions: [
+          {
+            id: 1,
+            text: "討伐中に自分より明らかに強そうな大型の敵が現れました！あなたはどう行動する？",
+            options: [
+              { label: "A. かなわないと直感し、無理をせず急いでその場から逃げ出す", char: "chiikawa" },
+              { label: "B. 気合を入れ直し、前向きに正面から立ち向かう", char: "hachiware" },
+              { label: "C. 冷静に相手の隙を見極め、確実な攻撃の機会を待つ", char: "rakko" },
+              { label: "D. 相手の予測を超えるトリッキーな動きで翻弄する", char: "usagi" }
+            ]
+          },
+          {
+            id: 2,
+            text: "大切な仲間が強力な怪異に捕まって危機的状況！どうする？",
+            options: [
+              { label: "A. パニックになりかけるが、涙目になりながらも救出へ走る", char: "chiikawa" },
+              { label: "B. 諦めずに周りの仲間と協力して救出作戦を実行する", char: "hachiware" },
+              { label: "C. 自身の危険を顧みず、果敢に怪異から仲間を取り戻しに行く", char: "rakko" },
+              { label: "D. 直接の戦闘は避け、物陰から逃げ道を確保して隙を狙う", char: "fuhonya" }
+            ]
+          },
+          {
+            id: 3,
+            text: "危険が予想される未開の地へ行く前、どんな準備をする？",
+            options: [
+              { label: "A. 危険生物の図鑑や地図を調べて、安全な逃げ道を確認しておく", char: "chiikawa" },
+              { label: "B. 道具や身の回りを完璧に整え、万全のコンディションで挑む", char: "rakko" },
+              { label: "C. 万全の装備を整え、お酒や食べ物のストックも用意しておく", char: "kurimanju" },
+              { label: "D. 特別な準備はせず、直感と勢いで現地に向かう", char: "usagi" }
+            ]
+          },
+          {
+            id: 4,
+            text: "未知の敵が現れて周りのみんなが恐怖で固まっているとき、あなたの行動は？",
+            options: [
+              { label: "A. 声を張ってみんなを鼓舞し、真っ先に突破口を開く", char: "hachiware" },
+              { label: "B. 「私を見て！」とばかりに目立つアピールで敵の注意を惹きつける", char: "momonga" },
+              { label: "C. 一刻も早く安全な場所に退避するようみんなを誘導する", char: "shisa" },
+              { label: "D. 怖くて震えながらも、最後尾でみんなが逃げる時間を稼ぐ", char: "chiikawa" }
+            ]
+          },
+          {
+            id: 5,
+            text: "敵の強さが圧倒的で、これ以上戦うと危険だと悟った瞬間の判断は？",
+            options: [
+              { label: "A. 即座に撤退を判断し、全員で脱出することを選ぶ", char: "chiikawa" },
+              { label: "B. 危険を避けて静かに距離を取り、安全な場所まで退避する", char: "kurimanju" },
+              { label: "C. 陰で仲間を逃がすためのフォローに徹し、自身も離脱する", char: "fuhonya" },
+              { label: "D. 気にせず自分のペースを崩さずマイペースに対処する", char: "usagi" }
+            ]
+          }
+        ]
+      },
+      {
+        title: "第2章：友達との関係",
+        subtitle: "共感性・社交性・仲間との接し方を測る5問",
+        questions: [
+          {
+            id: 6,
+            text: "友達が試験や仕事に失敗して、落ち込んで泣いているのを見かけた時は？",
+            options: [
+              { label: "A. 一緒になって悲しみ、寄り添って優しく背中を撫でてあげる", char: "chiikawa" },
+              { label: "B. 美味しいものを差し入れして、「次はきっと大丈夫」と明るく元気づける", char: "hachiware" },
+              { label: "C. 自身の苦い経験を話しつつ、次へ向けた具体的なアドバイスをする", char: "rakko" },
+              { label: "D. 余計な励ましは言わず、お気に入りの飲み物などを静かに渡す", char: "kurimanju" }
+            ]
+          },
+          {
+            id: 7,
+            text: "初めて出会う相手と対面したとき、どう接する？",
+            options: [
+              { label: "A. にこやかに笑顔で自分から挨拶をする", char: "hachiware" },
+              { label: "B. 丁寧にお辞儀をして、礼儀正しい言葉遣いで応対する", char: "shisa" },
+              { label: "C. 自分の存在感や魅力を積極的にアピールしてみせる", char: "momonga" },
+              { label: "D. 少し警戒し、友達の後ろに回って様子を観察する", char: "chiikawa" }
+            ]
+          },
+          {
+            id: 8,
+            text: "友達が個人的な悩みを抱えていそうな時、どう対応する？",
+            options: [
+              { label: "A. 相手が自発的に話してくれるまで深く追求せず、側にいる", char: "fuhonya" },
+              { label: "B. 心配になって「何か困ってる？」と自分から耳を傾ける", char: "hachiware" },
+              { label: "C. 相手のプライベートに踏み込みすぎず、普段通りマイペースに接する", char: "usagi" },
+              { label: "D. 美味しいごちそうや飲み物に誘い、気分転換させてあげる", char: "kurimanju" }
+            ]
+          },
+          {
+            id: 9,
+            text: "仲の良い友人同士がギクシャクしてケンカを始めてしまったら？",
+            options: [
+              { label: "A. ハラハラしながらも、二人の間に入って仲直りのきっかけを探す", char: "chiikawa" },
+              { label: "B. 両方の言い分を肯定的に聞いて、お互いの誤解を解くように動く", char: "hachiware" },
+              { label: "C. お互いを気遣い、気まずくならないよう裏でサポートに回る", char: "fuhonya" },
+              { label: "D. 当事者同士の問題と捉え、干渉せずに距離を置く", char: "usagi" }
+            ]
+          },
+          {
+            id: 10,
+            text: "グループで出かける計画を立てるとき、あなたの立ち位置は？",
+            options: [
+              { label: "A. 周りの希望を丁寧に拾い上げ、全員が納得する案を優先する", char: "fuhonya" },
+              { label: "B. ワクワクするような行き先やイベントのアイデアをどんどん出す", char: "hachiware" },
+              { label: "C. 手配やスケジュールの整理など、裏方の準備をスムーズに行う", char: "shisa" },
+              { label: "D. 行きたい場所ややりたいことをストレートに主張する", char: "momonga" }
+            ]
+          }
+        ]
+      },
+      {
+        title: "第3章：労働・お金・報酬",
+        subtitle: "責任感・仕事への姿勢・お金の使い方を測る5問",
+        questions: [
+          {
+            id: 11,
+            text: "仕事で普段より高い特別手当が出ると分かったら？",
+            options: [
+              { label: "A. 喜んでやる気を出し、目標金額に向けていつも以上に励む", char: "hachiware" },
+              { label: "B. 稼いだお金で美味しいものや好物を買うことを楽しみに励む", char: "kurimanju" },
+              { label: "C. 高額な報酬につられて、真っ先にその作業に名乗りをあげる", char: "momonga" },
+              { label: "D. 魅力的な条件に惹かれつつも、危険や裏がないか慎重になる", char: "chiikawa" }
+            ]
+          },
+          {
+            id: 12,
+            text: "手間のかかる大変な作業を引き受けた時の臨み方は？",
+            options: [
+              { label: "A. 途中で投げ出さず、最後までひとつひとつ地道にやり遂げる", char: "shisa" },
+              { label: "B. 大変さに不安を感じつつも、周囲と励まし合って完遂する", char: "chiikawa" },
+              { label: "C. 高いプロ意識を維持し、どんな条件でも最善の成果を出す", char: "rakko" },
+              { label: "D. 献身的に周囲の手伝いやフォローを進んで行う", char: "fuhonya" }
+            ]
+          },
+          {
+            id: 13,
+            text: "新しい仕事を選ぶときに、最も重要視する基準は？",
+            options: [
+              { label: "A. 人をもてなしたり、誰かの役に立つ内容であるか", char: "shisa" },
+              { label: "B. 手軽にこなせて、周囲から評価や注目を得られるか", char: "momonga" },
+              { label: "C. 自身のスキル向上や成長に寄与する仕事であるか", char: "rakko" },
+              { label: "D. 仲間とコミュニケーションを取りながら楽しく働けるか", char: "hachiware" }
+            ]
+          },
+          {
+            id: 14,
+            text: "自分で稼いだお金の使い道として、最も近いものは？",
+            options: [
+              { label: "A. 友人への贈り物を買ったり、みんなで共有する体験に使う", char: "hachiware" },
+              { label: "B. 嗜好品や美味しい料理を買い、その日のリフレッシュに使う", char: "kurimanju" },
+              { label: "C. 前から欲しかったアイテムを購入して自分を満たす", char: "momonga" },
+              { label: "D. 将来の目標やいざという時のため、大切に蓄えておく", char: "chiikawa" }
+            ]
+          },
+          {
+            id: 15,
+            text: "決められた作業手順に非効率な点があると感じたとき、どうする？",
+            options: [
+              { label: "A. よりスムーズに進む方法を自分で考え、周囲に提案する", char: "hachiware" },
+              { label: "B. 自分の経験や知識を活かしてテキパキ改善する", char: "rakko" },
+              { label: "C. 規律を守ることを最優先し、指示通りの手順で進める", char: "shisa" },
+              { label: "D. 形式に囚われず、自分がやりやすい直感的な方法で進める", char: "usagi" }
+            ]
+          }
+        ]
+      },
+      {
+        title: "第4章：冒険・新しい挑戦",
+        subtitle: "好奇心・自由さ・向上心を測る5問",
+        questions: [
+          {
+            id: 16,
+            text: "見たこともない不思議な場所や建物を見つけたとき、どうする？",
+            options: [
+              { label: "A. 好奇心を刺激されて、興奮しながら中を探検してみる", char: "hachiware" },
+              { label: "B. 物怖じせず、思いのままに真っ先に入り込んで遊ぶ", char: "usagi" },
+              { label: "C. 罠や危険が潜んでいないか、周囲の安全をしっかり確認してから近づく", char: "chiikawa" },
+              { label: "D. 珍しい価値のあるものが無いか探しに行く", char: "momonga" }
+            ]
+          },
+          {
+            id: 17,
+            text: "目標（資格取得や技術の習得）を達成するための取り組み方は？",
+            options: [
+              { label: "A. 日々の鍛錬を怠らず、ストイックに自己研鑽を重ねる", char: "rakko" },
+              { label: "B. 泥臭く勉強を続け、できるようになるまで粘り強く努力する", char: "chiikawa" },
+              { label: "C. 先輩や専門の人に素直に教えを請い、教わった通りに努力する", char: "shisa" },
+              { label: "D. 特別な苦労をしている様子は見せず、要領よく成果を出す", char: "usagi" }
+            ]
+          },
+          {
+            id: 18,
+            text: "自分のやり方や行動が「独特だ」と周囲から言われた時の受け止め方は？",
+            options: [
+              { label: "A. 周囲の評価は気にせず、自分の意志や好みを貫く", char: "usagi" },
+              { label: "B. むしろ自分らしさの表れだと肯定的に受け止める", char: "momonga" },
+              { label: "C. 奇妙に思われたのではないかと不安になり、周りを気にする", char: "chiikawa" },
+              { label: "D. 他人の意見も尊重しつつ、穏やかに流す", char: "hachiware" }
+            ]
+          },
+          {
+            id: 19,
+            text: "未経験の重要な役割や役に任命されたら、どう感じる？",
+            options: [
+              { label: "A. 「精一杯務めさせてもらいます」と前向きに引き受ける", char: "shisa" },
+              { label: "B. 自身のスキルを試す好機と捉え、気持ちを引き締める", char: "rakko" },
+              { label: "C. 自分に務まるか緊張しつつも、一生懸命取り組む", char: "chiikawa" },
+              { label: "D. 大切な人の力になれるなら喜んでサポートを引き受ける", char: "fuhonya" }
+            ]
+          },
+          {
+            id: 20,
+            text: "成功するか分からない未知の挑戦を勧められたとき、どうする？",
+            options: [
+              { label: "A. 十分な安全や根拠が確認できるまで慎重に判断を見送る", char: "chiikawa" },
+              { label: "B. 面白そうな予感がしたら、まずは飛び込んでみる", char: "hachiware" },
+              { label: "C. 支えてくれる仲間がいるなら、意を決して挑戦する", char: "fuhonya" },
+              { label: "D. リスクと得られるリターンを冷静に比べ、合わなければ見送る", char: "kurimanju" }
+            ]
+          }
+        ]
+      },
+      {
+        title: "第5章：トラブル・失敗",
+        subtitle: "ストレス対処・立ち直り方を測る5問",
+        questions: [
+          {
+            id: 21,
+            text: "ミスをして周囲に迷惑をかけてしまった直後の心境は？",
+            options: [
+              { label: "A. 強く落ち込んでしまい、しばらく気持ちを引きずってしまう", char: "chiikawa" },
+              { label: "B. 反省しつつも、「ここからどうカバーするか」を考える", char: "hachiware" },
+              { label: "C. 何が原因だったのかを客観的に分析し、再発を防ぐ策を立てる", char: "rakko" },
+              { label: "D. 気持ちを外にぶつけることでストレスを外へ逃がす", char: "momonga" }
+            ]
+          },
+          {
+            id: 22,
+            text: "嫌なことや強いストレスがあったときのリフレッシュ方法は？",
+            options: [
+              { label: "A. 美味しい食べ物やお酒を味わい、静かに気分を落とし込む", char: "kurimanju" },
+              { label: "B. 好きなものを食べて、睡眠をとって気持ちをリセットする", char: "hachiware" },
+              { label: "C. 体を動かしたり大きな声を出すなどして発散する", char: "usagi" },
+              { label: "D. 信頼できる人に話を聞いてもらい、気持ちを落ち着かせる", char: "fuhonya" }
+            ]
+          },
+          {
+            id: 23,
+            text: "予期せぬ挫折を味わった時、次に向かうためのマインドは？",
+            options: [
+              { label: "A. 失敗を学びとして受け止め、自身の成長の糧にする", char: "rakko" },
+              { label: "B. 「良い勉強になった」とプラスに捉えて前を向く", char: "hachiware" },
+              { label: "C. 反省点をノートに書き留め、対策を講じて次に備える", char: "shisa" },
+              { label: "D. 周囲に優しくサポートしてもらいながらゆっくり立ち直る", char: "fuhonya" }
+            ]
+          },
+          {
+            id: 24,
+            text: "事前の計画が崩れて想定外の状況になった時の対応は？",
+            options: [
+              { label: "A. 計画を捨て、その場の直感と即興の判断で乗り切る", char: "usagi" },
+              { label: "B. 冷静に状況を見定め、適切な解決案を導き出す", char: "rakko" },
+              { label: "C. 動揺しながらも、目の前のできることに必死に対応する", char: "chiikawa" },
+              { label: "D. 自分の落ち着ける時間を作り、一呼吸置く", char: "kurimanju" }
+            ]
+          },
+          {
+            id: 25,
+            text: "一度不合格や失敗に終わった課題に再挑戦するときの気持ちは？",
+            options: [
+              { label: "A. 「次こそは成果を出す」と強い意志を持って挑む", char: "chiikawa" },
+              { label: "B. 仲間と励まし合いながら、前向きな気持ちで挑む", char: "hachiware" },
+              { label: "C. 弱点を克服するための準備を整えた上で挑む", char: "shisa" },
+              { label: "D. 過度なプレッシャーを感じず、自然体で挑む", char: "kurimanju" }
+            ]
+          }
+        ]
+      },
+      {
+        title: "第6章：欲しいもの・自分の願望",
+        subtitle: "価値観・譲れない信念・自己表現を測る5問",
+        questions: [
+          {
+            id: 26,
+            text: "どうしても手に入れたい魅力的な品物を見つけた時は？",
+            options: [
+              { label: "A. 自分の欲しい気持ちに素直になり、手に入れようと動く", char: "momonga" },
+              { label: "B. コツコツ準備を整えてから獲得を目指す", char: "rakko" },
+              { label: "C. 欲しくてもすぐには飛びつかず、準備が整うのを待つ", char: "chiikawa" },
+              { label: "D. 他に欲しい人がいるなら、その人に譲る姿勢をとる", char: "fuhonya" }
+            ]
+          },
+          {
+            id: 27,
+            text: "周囲から賞賛されたり、スポットライトを浴びた時の心境は？",
+            options: [
+              { label: "A. 注目されることや評価されることに強い喜びを感じる", char: "momonga" },
+              { label: "B. 照れくささを感じつつも、心の中で嬉しく思う", char: "chiikawa" },
+              { label: "C. 周囲のサポートに感謝し、笑顔で応える", char: "hachiware" },
+              { label: "D. 謙虚に応じつつ、積み重ねた努力の成果を実感する", char: "rakko" }
+            ]
+          },
+          {
+            id: 28,
+            text: "周りから理解されなくても、譲れない目的や想いがあるときは？",
+            options: [
+              { label: "A. 自分の好みの世界観やスタイルを貫き通す", char: "usagi" },
+              { label: "B. 諦めずに実績を重ね、行動で理解を得ようとする", char: "rakko" },
+              { label: "C. 仲間と対話し、理解し合いながら一緒に壁を越える", char: "hachiware" },
+              { label: "D. 表立って主張はせず、陰で静かにサポートし続ける", char: "fuhonya" }
+            ]
+          },
+          {
+            id: 29,
+            text: "休日の過ごし方として、最もリラックスできるのは？",
+            options: [
+              { label: "A. 一人で穏やかに自分の趣味や好物を楽しむ時間", char: "kurimanju" },
+              { label: "B. 誰にも縛られず、思いつくままに自由に行動する時間", char: "usagi" },
+              { label: "C. 気の置けない友達と一緒に過ごし、会話を楽しむ時間", char: "hachiware" },
+              { label: "D. 大切な人の側にいて、静かに寄り添う時間", char: "fuhonya" }
+            ]
+          },
+          {
+            id: 30,
+            text: "自分の望みを叶えるために、誰かが損をする可能性がある状況なら？",
+            options: [
+              { label: "A. 他人が不利益を被るくらいなら、自身の望みを引く", char: "chiikawa" },
+              { label: "B. 全員が納得できる別の解決策が無いか最後まで模索する", char: "hachiware" },
+              { label: "C. 自分がサポート役に回り、相手のフォローを優先する", char: "fuhonya" },
+              { label: "D. 周囲の目を気にせず自分の欲求を貫く", char: "momonga" }
+            ]
+          }
+        ]
+      }
+    ];
+
+    // DOM構築
+    function renderQuiz() {
+      const container = document.getElementById("questions-container");
+      let html = "";
+
+      chaptersData.forEach((chapter) => {
+        html += `
+          <div class="custom-card rounded-3xl p-5 sm:p-6 space-y-6">
+            <div class="border-b-2 border-amber-100 pb-3">
+              <h2 class="text-xl font-black text-amber-900">${chapter.title}</h2>
+              <p class="text-xs text-stone-500 font-bold mt-1">${chapter.subtitle}</p>
+            </div>
+            <div class="space-y-8">
+        `;
+
+        chapter.questions.forEach((q) => {
+          html += `
+            <div class="space-y-3">
+              <p class="font-bold text-stone-800 text-base leading-snug">
+                Q${q.id}. ${q.text}
+              </p>
+              
+              <div class="grid grid-cols-1 gap-2 pt-1">
+                ${q.options.map((opt, idx) => `
+                  <label class="cursor-pointer block">
+                    <input type="radio" name="q${q.id}" value="${opt.char}" onchange="updateProgress()" class="hidden peer">
+                    <div class="option-btn p-3.5 rounded-2xl border-2 border-amber-100 bg-amber-50/50 hover:bg-amber-100/60 peer-checked:border-amber-500 peer-checked:bg-amber-400 peer-checked:text-white text-stone-700 font-bold text-sm shadow-sm transition flex items-center">
+                      <span class="w-6 h-6 rounded-full bg-white/80 peer-checked:bg-white text-amber-800 font-black text-xs flex items-center justify-center mr-2.5 flex-shrink-0 shadow-xs border border-amber-200">
+                        ${['A','B','C','D'][idx]}
+                      </span>
+                      <span>${opt.label.substring(3)}</span>
+                    </div>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        });
+
+        html += `
+            </div>
+          </div>
+        `;
+      });
+
+      container.innerHTML = html;
+    }
+
+    // 進捗の更新
+    function updateProgress() {
+      let answeredCount = 0;
+      for (let i = 1; i <= 30; i++) {
+        if (document.querySelector(`input[name="q${i}"]:checked`)) {
+          answeredCount++;
+        }
+      }
+
+      document.getElementById("counter-text").innerText = `${answeredCount} / 30`;
+      const percent = Math.round((answeredCount / 30) * 100);
+      document.getElementById("progress-bar").style.width = `${percent}%`;
+
+      const submitBtn = document.getElementById("submit-btn");
+      if (answeredCount === 30) {
+        submitBtn.disabled = false;
+        submitBtn.className = "w-full py-4 bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-500 hover:to-orange-500 text-white font-black text-xl rounded-2xl shadow-lg hover:shadow-xl transition border-b-4 border-orange-600 cursor-pointer transform hover:-translate-y-0.5";
+        submitBtn.innerText = "診断結果を見る！ ✨";
+        document.getElementById("counter-hint").innerText = "すべての質問に答えました！「診断結果を見る」を押してください。";
+      } else {
+        submitBtn.disabled = true;
+        submitBtn.className = "w-full py-4 bg-amber-200 text-stone-400 font-black text-xl rounded-2xl shadow transition border-b-4 border-amber-300 cursor-not-allowed";
+        submitBtn.innerText = `途中の回答を送る（あと${30 - answeredCount}問）`;
+        document.getElementById("counter-hint").innerText = "あなたのとる行動を選ぶと進捗が更新されるよ。全部答えたら診断できる！";
+      }
+    }
+
+    // 採点および1〜3位（同点全出し）の計算ロジック
+    function calculateResult() {
+      let answeredCount = 0;
+      let scores = {
+        chiikawa: 0, hachiware: 0, usagi: 0, momonga: 0,
+        kurimanju: 0, shisa: 0, rakko: 0, fuhonya: 0
+      };
+
+      for (let i = 1; i <= 30; i++) {
+        const selected = document.querySelector(`input[name="q${i}"]:checked`);
+        if (selected) {
+          answeredCount++;
+          const char = selected.value;
+          if (scores[char] !== undefined) {
+            scores[char] += 1;
+          }
+        }
+      }
+
+      if (answeredCount < 30) {
+        alert(`未回答の質問が ${30 - answeredCount} 問あります。すべて回答してください！`);
+        return;
+      }
+
+      // スコアグループ化（スコア順に降順ソート）
+      const scoreMap = {};
+      for (const [charKey, score] of Object.entries(scores)) {
+        if (!scoreMap[score]) {
+          scoreMap[score] = [];
+        }
+        scoreMap[score].push(charKey);
+      }
+
+      // スコアの降順配列を作成
+      const sortedScores = Object.keys(scoreMap).map(Number).sort((a, b) => b - a);
+
+      // 1〜3位に該当するランキンググループの抽出（同点全出し）
+      const rankingList = [];
+      let rank = 1;
+
+      for (const sc of sortedScores) {
+        if (rank > 3) break; // 3位まで埋まったら終了
+        const charsInRank = scoreMap[sc];
+        rankingList.push({
+          rank: rank,
+          score: sc,
+          chars: charsInRank
+        });
+        rank += charsInRank.length; // 同点人数分だけランクを進める
+      }
+
+      renderRankingResult(rankingList);
+    }
+
+    // 結果画面の動的表示
+    function renderRankingResult(rankingList) {
+      const container = document.getElementById("ranking-container");
+      let html = "";
+      let chartCount = 0;
+
+      const rankBadges = {
+        1: { label: "🥇 第 1 位", color: "bg-amber-500", border: "border-amber-300" },
+        2: { label: "🥈 第 2 位", color: "bg-slate-400", border: "border-slate-300" },
+        3: { label: "🥉 第 3 位", color: "bg-amber-700", border: "border-amber-600" }
+      };
+
+      rankingList.forEach(group => {
+        // 表示ランク（グループ内の最低順位）
+        const displayRank = group.rank;
+        const badgeInfo = rankBadges[displayRank] || { label: `第 ${displayRank} 位`, color: "bg-stone-500", border: "border-stone-400" };
+
+        group.chars.forEach(charKey => {
+          const charData = characters[charKey];
+          chartCount++;
+          const canvasId = `chart_${chartCount}`;
+
+          html += `
+            <div class="custom-card rounded-3xl p-5 sm:p-6 space-y-4 text-center relative border-2 ${badgeInfo.border}">
+              <div class="inline-block px-4 py-1.5 rounded-full text-sm font-black text-white ${badgeInfo.color} shadow-sm">
+                ${badgeInfo.label} （一致度: ${group.score} / 30）
+              </div>
+
+              <div class="inline-block bg-pink-100 text-pink-700 font-extrabold px-3 py-1 rounded-full text-xs">
+                ${charData.badge}
+              </div>
+
+              <h3 class="text-2xl sm:text-3xl font-black text-stone-800">
+                ${charData.name} タイプ
+              </h3>
+
+              <div class="w-20 h-20 mx-auto rounded-full bg-pink-50 border-4 border-pink-200 flex items-center justify-center text-4xl shadow-md">
+                ${charData.icon}
+              </div>
+
+              <p class="text-stone-700 text-xs sm:text-sm leading-relaxed text-left bg-amber-50/80 p-4 rounded-2xl border border-amber-100 shadow-inner">
+                ${charData.desc}
+              </p>
+
+              <div class="w-full max-w-xs mx-auto bg-white p-3 rounded-2xl border border-stone-200 shadow-sm">
+                <canvas id="${canvasId}" class="w-full h-36" data-stats="${charData.stats.join(',')}"></canvas>
+              </div>
+            </div>
+          `;
+        });
+      });
+
+      container.innerHTML = html;
+
+      document.getElementById("result-screen").classList.remove("hidden");
+      document.getElementById("result-screen").scrollIntoView({ behavior: 'smooth' });
+
+      // レーダーチャートの初期化描画
+      setTimeout(() => {
+        for (let i = 1; i <= chartCount; i++) {
+          const canvas = document.getElementById(`chart_${i}`);
+          if (canvas) {
+            const stats = canvas.getAttribute('data-stats').split(',').map(Number);
+            renderIndividualChart(canvas, stats);
+          }
+        }
+      }, 50);
+    }
+
+    // 個別チャート描画ヘルパー
+    function renderIndividualChart(canvas, statsData) {
+      const ctx = canvas.getContext('2d');
+      new Chart(ctx, {
+        type: 'radar',
+        data: {
+          labels: ['優しさ/共感', '社交性', 'マイペース', '実力/ガッツ'],
+          datasets: [{
+            data: statsData,
+            backgroundColor: 'rgba(251, 191, 36, 0.25)',
+            borderColor: 'rgba(245, 158, 11, 1)',
+            borderWidth: 2,
+            pointBackgroundColor: 'rgba(217, 119, 6, 1)'
+          }]
+        },
+        options: {
+          scales: {
+            r: {
+              min: 0,
+              max: 100,
+              ticks: { display: false },
+              grid: { color: 'rgba(0, 0, 0, 0.08)' },
+              pointLabels: {
+                font: { family: 'Zen Maru Gothic', size: 10, weight: 'bold' },
+                color: '#57534e'
+              }
+            }
+          },
+          plugins: { legend: { display: false } },
+          responsive: true,
+          maintainAspectRatio: false
+        }
+      });
+    }
+
+    // クリップボードコピー
+    function shareResult() {
+      const text = `【ちいかわ行動性格診断（全30問）】\n私の診断結果（1位〜3位）をチェックしました！\n\n#ちいかわ診断 #ちいかわ`;
+
+      navigator.clipboard.writeText(text).then(() => {
+        alert("診断結果をクリップボードにコピーしました！SNSでシェアしてください🌸");
+      }).catch(() => {
+        alert("コピーに失敗しました。");
+      });
+    }
+
+    // フォームリセット
+    function resetForm() {
+      document.getElementById("quiz-form").reset();
+      updateProgress();
+      document.getElementById("result-screen").classList.add("hidden");
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // 初期化実行
+    window.onload = () => {
+      renderQuiz();
+      updateProgress();
+    };
+  </script>
+</body>
+</html>
